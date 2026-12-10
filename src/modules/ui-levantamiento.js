@@ -453,6 +453,14 @@ function limpiarDecimalLev(txt) {
   return t;
 }
 
+// Quita el "ruido" de coma flotante de una medida en cm (4 cm guardado como
+// 3.9999999999999996 tras pasar por pulgadas). Redondea a 6 decimales: no
+// cambia ningún valor real, solo evita que se vea 3.999999 en pantalla.
+function limpiarNumCm(v) {
+  const x = parseFloat(v);
+  return isNaN(x) ? v : Math.round(x * 1e6) / 1e6;
+}
+
 function renderLevantamientoJuntas(cont) {
   const o = opcionesLevJ();
   const editando = LEV_J.editandoId !== null;
@@ -712,7 +720,7 @@ function exportarFotosLevantamientoZip() {
 function describirItemLevJ(r) {
   const c = computeSingleJuntaRow(r);
   const posTxt = c.superiorInferior ? ` · ${r.posicionPI}` : (r.posicion ? ` · ${r.posicion}` : "");
-  return `${r.cantidad}x ${escapeHtml(r.junta)} ${escapeHtml(r.tipo)} (${escapeHtml(barrerasLabelCorto(r.barreras))})${posTxt} · ${escapeHtml(r.producto)} · ${r.longitud}×${r.ancho}cm · ${escapeHtml(r.lados)}`;
+  return `${r.cantidad}x ${escapeHtml(r.junta)} ${escapeHtml(r.tipo)} (${escapeHtml(barrerasLabelCorto(r.barreras))})${posTxt} · ${escapeHtml(r.producto)} · ${limpiarNumCm(r.longitud)}×${limpiarNumCm(r.ancho)}cm · ${escapeHtml(r.lados)}`;
 }
 
 function renderListaLevJ() {
@@ -811,9 +819,9 @@ function guardarItemLevJ() {
     A: LEV_J.zona, B: LEV_J.nivel, junta: LEV_J.junta, tipo: LEV_J.tipo, barreras: LEV_J.barreras,
     posicion: o.superiorInferior ? null : LEV_J.posicion, posicionPI: o.superiorInferior ? LEV_J.posicionPI : null,
     lados: LEV_J.lados, producto: LEV_J.producto,
-    longitud: LEV_J.dimUnidad === "in" ? n(LEV_J.longitud) * 2.54 : n(LEV_J.longitud),
-    ancho: n(LEV_J.ancho) * 2.54,
-    anchoLana: LEV_J.anchoLana !== "" ? (LEV_J.dimUnidad === "in" ? n(LEV_J.anchoLana) * 2.54 : n(LEV_J.anchoLana)) : n(LEV_J.ancho) * 2.54,
+    longitud: limpiarNumCm(LEV_J.dimUnidad === "in" ? n(LEV_J.longitud) * 2.54 : n(LEV_J.longitud)),
+    ancho: limpiarNumCm(n(LEV_J.ancho) * 2.54),
+    anchoLana: limpiarNumCm(LEV_J.anchoLana !== "" ? (LEV_J.dimUnidad === "in" ? n(LEV_J.anchoLana) * 2.54 : n(LEV_J.anchoLana)) : n(LEV_J.ancho) * 2.54),
     espesorPared: LEV_J.espesorPared !== "" ? n(LEV_J.espesorPared) : espesorParedPorDefecto(LEV_J.barreras),
     cantidad: LEV_J.cantidad, calcularLana: LEV_J.calcularLana, nota: LEV_J.nota, fotos: LEV_J.fotos.slice(),
   };
@@ -2045,7 +2053,7 @@ function renderTablaMovilJuntasHTML(grupos) {
   const cuerpo = grupos.map(g => zonaFilaMovilHTML("junta", g) + g.items.map(r => {
     const f = computeSingleJuntaRow(r);
     const lanaUnid = r.calcularLana ? lanaUnidadesSinRedondear(f) * r.cantidad : 0;
-    const kv = [`<span><b>Long.</b> ${r.longitud} cm</span>`, `<span><b>Ancho</b> ${r.ancho} cm</span>`];
+    const kv = [`<span><b>Long.</b> ${limpiarNumCm(r.longitud)} cm</span>`, `<span><b>Ancho</b> ${limpiarNumCm(r.ancho)} cm</span>`];
     if (f.espesorProductoIn !== null) kv.push(`<span><b>Espesor</b> ${formatFraccionPulgadas(f.espesorProductoIn)}</span>`);
     const gris = [`Sellador: ${roundup(f.volumenSellador * r.cantidad, 0)} cm³`, lanaUnid > 0 ? `Lana: ${lanaUnid.toFixed(2)} unid.` : ""].filter(Boolean).join(" · ");
     return `<tbody class="lev-mt-bloque ${(alt++ % 2) ? "b2" : "b1"}">
@@ -2194,7 +2202,7 @@ function renderTablaMovilResumidaJuntasHTML(grupos) {
   const cuerpo = grupos.map(({ rep: r, longitudTotal }) => {
     const f = computeJuntaRow(Object.assign({}, r, { longitud: longitudTotal, cantidad: 1 }));
     const lanaUnid = r.calcularLana ? lanaUnidadesSinRedondear(f) : 0;
-    const kv = [`<span><b>Ancho</b> ${r.ancho} cm</span>`];
+    const kv = [`<span><b>Ancho</b> ${limpiarNumCm(r.ancho)} cm</span>`];
     if (f.espesorProductoIn !== null) kv.push(`<span><b>Espesor</b> ${formatFraccionPulgadas(f.espesorProductoIn)}</span>`);
     const gris = [`Sellador: ${roundup(f.volumenSellador, 0)} cm³`, r.calcularLana ? (lanaUnid > 0 ? `Lana: ${lanaUnid.toFixed(2)} unid.` : "") : ""].filter(Boolean).join(" · ");
     return `<tbody class="lev-mt-bloque ${(alt++ % 2) ? "b2" : "b1"}">
@@ -2347,8 +2355,8 @@ function renderTablaAnchaJuntasHTML(grupos) {
       <td><span class="pn">${escapeHtml(juntaLabelCorta(r, f.superiorInferior))}</span><small>${escapeHtml(gris)}</small>${r.nota ? `<div class="lev-mt-nota">Nota: ${escapeHtml(r.nota)}</div>` : ""}</td>
       <td>${escapeHtml(barrerasLabelCorto(r.barreras))}</td>
       <td>${escapeHtml(r.producto)}</td>
-      <td>${r.longitud} cm</td>
-      <td>${r.ancho} cm</td>
+      <td>${limpiarNumCm(r.longitud)} cm</td>
+      <td>${limpiarNumCm(r.ancho)} cm</td>
       <td>${f.espesorProductoIn !== null ? formatFraccionPulgadas(f.espesorProductoIn) : "—"}</td>
       <td class="lev-wt-acc">${camaraYPinMovilHTML(r, "junta")}<button class="icon-btn" data-levj-tab-edit="${r._id}" aria-label="Editar"><svg class="icon"><use href="#i-edit"/></svg></button><span class="lev-wt-gap"></span><button class="icon-btn icon-danger" data-levj-tab-del="${r._id}" aria-label="Eliminar"><svg class="icon"><use href="#i-trash"/></svg></button></td>
     </tr></tbody>`;
@@ -2369,7 +2377,7 @@ function agruparJuntasPorCaracteristicas() {
   const grupos = [];
   const idxPorClave = new Map();
   ROWS_J.filter(tieneDatosMinimosJunta).forEach(r => {
-    const key = [r.junta, r.tipo, r.barreras, r.producto, r.ancho, r.lados, r.posicion, r.posicionPI].join("‖");
+    const key = [r.junta, r.tipo, r.barreras, r.producto, limpiarNumCm(r.ancho), r.lados, r.posicion, r.posicionPI].join("‖");
     if (!idxPorClave.has(key)) {
       idxPorClave.set(key, grupos.length);
       grupos.push({ rep: r, longitudTotal: 0, filas: 0 });
@@ -2392,7 +2400,7 @@ function renderTablaAnchaResumidaJuntasHTML(grupos) {
       <td><span class="pn">${escapeHtml(juntaLabelCorta(r, f.superiorInferior))}</span><small>${escapeHtml(gris)}</small></td>
       <td>${escapeHtml(barrerasLabelCorto(r.barreras))}</td>
       <td>${escapeHtml(r.producto)}</td>
-      <td>${r.ancho} cm</td>
+      <td>${limpiarNumCm(r.ancho)} cm</td>
       <td>${f.espesorProductoIn !== null ? formatFraccionPulgadas(f.espesorProductoIn) : "—"}</td>
     </tr></tbody>`;
   }).join("");
