@@ -441,6 +441,18 @@ function autoseleccionarProductoLevJ() {
   else if (o.productos.length === 1) LEV_J.producto = o.productos[0];
 }
 
+// Decimales en Levantamiento Juntas: el teclado del iPhone (región Costa Rica)
+// escribe coma y un <input type="number"> a veces no deja ni escribir el
+// separador. Estos campos son de texto con teclado decimal; acá se acepta
+// coma o punto (se guarda con punto) y se descarta lo que no sea número.
+// No toca fórmulas: solo cómo se captura el dato. Kevin, 10/12/2026.
+function limpiarDecimalLev(txt) {
+  let t = String(txt == null ? "" : txt).replace(/,/g, ".").replace(/[^0-9.]/g, "");
+  const i = t.indexOf(".");
+  if (i !== -1) t = t.slice(0, i + 1) + t.slice(i + 1).replace(/\./g, "");
+  return t;
+}
+
 function renderLevantamientoJuntas(cont) {
   const o = opcionesLevJ();
   const editando = LEV_J.editandoId !== null;
@@ -538,24 +550,24 @@ function renderLevantamientoJuntas(cont) {
           </div>
         </div>
         <label class="lev-sublabel">Longitud de Junta (${LEV_J.dimUnidad})</label>
-        <input type="number" inputmode="decimal" step="0.1" id="levj-longitud" placeholder="Longitud" value="${LEV_J.longitud}" class="lev-input-otro lev-input-otro-compact" style="margin-top:0;">
-        <label class="lev-sublabel" style="margin-top:12px;">Ancho de Junta (in)</label>
+        <input type="text" inputmode="decimal" autocomplete="off" id="levj-longitud" placeholder="Longitud" value="${LEV_J.longitud}" class="lev-input-otro lev-input-otro-compact" style="margin-top:0;">
+        <label class="lev-sublabel" style="margin-top:12px;">Ancho de Junta (botones en in · "Otro" en cm)</label>
         <div class="lev-chip-grid lev-chip-grid-compact">
           ${ANCHOS_JUNTA_PRESET.map(a => `<button type="button" class="lev-chip lev-chip-compact ${!LEV_J.anchoEsOtro && LEV_J.ancho !== "" && n(LEV_J.ancho) === a.v ? "lev-chip-active" : ""}" data-levj-ancho-preset="${a.v}">${a.label}</button>`).join("")}
-          <input type="number" inputmode="decimal" step="0.1" id="levj-ancho-otro" class="lev-chip lev-chip-input lev-chip-otro-grande ${LEV_J.anchoEsOtro ? "lev-chip-active" : ""}" placeholder="Otro (cm)" value="${LEV_J.anchoEsOtro && LEV_J.ancho !== "" ? round2(n(LEV_J.ancho) * 2.54) : ""}">
+          <input type="text" inputmode="decimal" autocomplete="off" id="levj-ancho-otro" class="lev-chip lev-chip-input lev-chip-otro-grande ${LEV_J.anchoEsOtro ? "lev-chip-active" : ""}" placeholder="Otro (cm)" value="${LEV_J.anchoEsOtro && LEV_J.ancho !== "" ? round2(n(LEV_J.ancho) * 2.54) : ""}">
         </div>
       </div>
 
       ${o.esMuroCortina ? `
       <div class="lev-section">
         <label>Ancho del sector de lana o bandeja (${LEV_J.dimUnidad})</label>
-        <input type="number" inputmode="decimal" step="0.1" id="levj-anchoLana" class="lev-input-otro lev-input-otro-compact" style="margin-top:0;" value="${LEV_J.anchoLana !== "" ? LEV_J.anchoLana : anchoLanaDefault}">
+        <input type="text" inputmode="decimal" autocomplete="off" id="levj-anchoLana" class="lev-input-otro lev-input-otro-compact" style="margin-top:0;" value="${LEV_J.anchoLana !== "" ? LEV_J.anchoLana : anchoLanaDefault}">
       </div>` : ""}
 
       ${o.usaEspPared ? `
       <div class="lev-inline-discreto">
         <label for="levj-espesorPared">Espesor de pared (cm)</label>
-        <input type="number" inputmode="decimal" step="0.1" id="levj-espesorPared" value="${LEV_J.espesorPared}">
+        <input type="text" inputmode="decimal" autocomplete="off" id="levj-espesorPared" value="${LEV_J.espesorPared}">
       </div>` : ""}
 
       <div class="lev-section">
@@ -944,6 +956,7 @@ function attachLevantamientoJuntasEvents(cont) {
   ["longitud", "anchoLana", "espesorPared", "nota"].forEach(campo => {
     const el = cont.querySelector("#levj-" + campo);
     if (el) el.addEventListener("input", () => {
+      if (campo !== "nota") { const limpio = limpiarDecimalLev(el.value); if (limpio !== el.value) el.value = limpio; }
       LEV_J[campo] = el.value;
       if (campo === "anchoLana") LEV_J.anchoLanaManual = true;
       if (campo === "espesorPared") LEV_J.espesorParedManual = true;
@@ -963,8 +976,9 @@ function attachLevantamientoJuntasEvents(cont) {
   });
   const anchoOtroInput = cont.querySelector("#levj-ancho-otro");
   if (anchoOtroInput) anchoOtroInput.addEventListener("input", () => {
-    const cm = anchoOtroInput.value;
-    LEV_J.ancho = cm === "" ? "" : String(n(cm) / 2.54);
+    const cm = limpiarDecimalLev(anchoOtroInput.value);
+    if (cm !== anchoOtroInput.value) anchoOtroInput.value = cm;
+    LEV_J.ancho = (cm === "" || cm === ".") ? "" : String(n(cm) / 2.54);
     LEV_J.anchoEsOtro = cm !== "";
     espejearAnchoLana();
   });
